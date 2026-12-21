@@ -44,7 +44,7 @@ async function invite(page: Page, target: Page, role: 'EDITOR' | 'VIEWER') {
   await expect(toggle).toBeChecked();
   await page.getByLabel('Invitation role').selectOption(role);
   await page.getByRole('button', { name: 'Create invite link' }).click();
-  const url = await page.getByLabel('Invitation link').inputValue();
+  const url = await page.getByRole('textbox', { name: 'Invitation link', exact: true }).inputValue();
   await page.getByRole('button', { name: 'Close dialog' }).click();
   await target.goto(url);
   await target.getByRole('button', { name: 'Join whiteboard' }).click();

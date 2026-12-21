@@ -66,4 +66,8 @@ The CI log showed an exception from Bun’s Redis `unsubscribe` during server te
 
 The same run reported a 60-second timeout in both attempts of the collaboration browser test. No blocked action was shown in the supplied log. CI now prints the collaboration steps and applies a shorter timeout to browser actions and download events so a rerun can identify the stalled action. Checkout and artifact upload also moved to their Node.js 24 action versions to address the runner warning. [Browser suite](../e2e/whiteboard.spec.ts) · [Playwright configuration](../playwright.config.ts) · [CI workflow](../.github/workflows/ci.yml)
 
+## Invitation navigation failure on `f294578`
+
+The browser trace showed a successful invitation API response followed by Firefox navigation to `on`. The test’s partial label selector found the “Allow invitation links” checkbox before the generated link field appeared, so it returned the default checkbox value. The test now waits for the textbox with the exact accessible name “Invitation link,” then uses its value to navigate. [Browser suite](../e2e/whiteboard.spec.ts)
+
 Record the command, outcome, and relevant environment or dependency versions for each check when it runs.
