@@ -340,10 +340,11 @@ kbd { background: var(--field); border-radius: 4px; padding: 2px 5px; white-spac
 }
 @media (max-width: 600px) {
   .landing-nav, .hero, .landing-section, .landing-footer { padding-inline: 16px; }
-  .landing-nav { height: 62px; grid-template-columns: 1fr auto; }
+  .landing-nav { height: 62px; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   .landing-nav nav { display: none; }
-  .landing-nav .brand { font-size: 20px; gap: 6px; }
-  .landing-nav .brand-mark { width: 30px; height: 30px; }
+  .landing-nav .brand { max-width: 100%; min-width: 0; font-size: 20px; gap: 6px; }
+  .landing-nav .brand-mark { width: 30px; height: 30px; flex-shrink: 0; }
+  .landing-nav .brand > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nav-actions { gap: 3px; }
   .nav-actions .ui-small { padding-inline: 9px; }
   .nav-actions > a:last-child svg { display: none; }
@@ -351,8 +352,9 @@ kbd { background: var(--field); border-radius: 4px; padding: 2px 5px; white-spac
   .hero h1 { font-size: clamp(38px, 9vw, 56px); }
   .hero-description { font-size: 15px; }
   .hero-actions .ui-button { min-height: 42px; padding-inline: 12px; }
-  .preview-top { grid-template-columns: auto 1fr auto; padding: 0 5px 5px; gap: 4px; }
+  .preview-top { grid-template-columns: minmax(0, max-content) 1fr auto; padding: 0 5px 5px; gap: 4px; }
   .preview-top > a { font-size: 0; gap: 0; padding: 0 5px; }
+  .preview-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .preview-icon { display: none; }
   .preview-tools { justify-self: center; }
   .preview-tools .ui-icon { width: 25px; }
@@ -383,7 +385,8 @@ kbd { background: var(--field); border-radius: 4px; padding: 2px 5px; white-spac
   .editor-bottom-right { right: 6px; }
 }
 @media (max-width: 380px) {
-  .landing-nav .brand { font-size: 18px; }
+  .landing-nav { padding-inline: 12px; }
+  .landing-nav .brand { font-size: 17px; }
   .landing-nav .brand-mark, .nav-actions .ui-icon { width: 28px; }
   .landing-nav .brand-mark { height: 28px; }
   .nav-actions { gap: 2px; }

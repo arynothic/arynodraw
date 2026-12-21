@@ -347,6 +347,8 @@ With the local `.env` and auth secret in place, use `docker compose up -d --buil
 
 At build time, local Compose sets `NEXT_PUBLIC_API_URL` to an empty string, so browsers load API and WebSocket URLs from the website origin. It also sets `API_PROXY_TARGET` to `http://server:4000`, the backend address that the Next.js container can reach. The API uses `WEB_ORIGIN` for callback URLs. This makes sign-in, session cookies, and board connections use the same public address. [Local rewrites](../apps/web/next.config.ts) · [Browser API client](../apps/web/lib/api.ts)
 
+CI runs `bun run build` through Turborepo with `API_PROXY_TARGET` pointing to the test API. The Turbo build task includes this variable in its environment and cache key because Next.js bakes the rewrites into the build. Playwright checks the proxied `/api/health` before running browser tests in this mode. [Turbo build configuration](../turbo.json) · [Playwright startup configuration](../playwright.config.ts)
+
 When the web and API are running on the host, use the `DATABASE_URL` and `REDIS_URL` from the sample environment. Containers use `COMPOSE_DATABASE_URL` and `COMPOSE_REDIS_URL`. Inside the Compose network, the database host is `postgres` and the cache host is `redis`. Inside any container, `localhost` refers to that same container. Keep the host and container connection settings aligned if you change the PostgreSQL password or port.
 
 ### Production routing and configuration

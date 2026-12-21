@@ -97,7 +97,7 @@ test('a failed sign-in request reports the connection problem', async ({ page })
   await page.getByLabel('Email').fill('offline@example.test');
   await page.getByLabel('Password', { exact: true }).fill('testing-dedicated-passphrase');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Could not reach ArynoDraw');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Could not reach ArynoDraw');
   await expect(page.getByRole('button', { name: 'Resend verification email' })).toHaveCount(0);
 });
 

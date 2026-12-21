@@ -70,7 +70,7 @@ export function LandingPreview() {
       <div className="preview-tools" role="group" aria-label="Preview drawing tools">{tools.map(([value, Icon]) =>
         <Button key={value} size="icon" variant="ghost" aria-pressed={tool === value} onClick={() => setTool(value)}
           title={value} aria-label={value}><Icon size={16} /></Button>)}</div>
-      <Button asChild size="sm" variant="ghost"><Link href="/register">Open a board <ArrowUpRight size={14} /></Link></Button>
+      <Button asChild size="sm" variant="ghost"><Link href="/register" aria-label="Open a board">Open a board <ArrowUpRight size={14} /></Link></Button>
     </div>
     <div className="preview-canvas" ref={ref} data-tool={tool} data-dragging={dragging} onPointerDown={down} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop}>
       <div className="preview-world" style={{ transform: `translate(${offset.x}px,${offset.y}px) scale(${zoom / 100})` }}>

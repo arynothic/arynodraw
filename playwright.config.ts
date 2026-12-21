@@ -20,7 +20,7 @@ export default defineConfig({
   webServer: [
     { command: 'bun apps/server/src/index.ts', url: 'http://localhost:4000/api/health',
       reuseExistingServer: !process.env.CI, env: extraEnv, timeout: 30000 },
-    { command: 'bun --bun next start --port 3000', cwd: 'apps/web', url: baseURL,
+    { command: 'bun --bun next start --port 3000', cwd: 'apps/web', url: apiProxyTarget ? `${baseURL}/api/health` : baseURL,
       reuseExistingServer: !process.env.CI, env: { NEXT_PUBLIC_API_URL: publicApiOrigin, API_PROXY_TARGET: apiProxyTarget, NODE_ENV: 'production' }, timeout: 60000 },
   ],
 });

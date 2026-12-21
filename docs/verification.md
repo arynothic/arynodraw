@@ -48,4 +48,10 @@ Firefox rendered the landing markup with the compiled styles in a static review 
 
 Resolved Compose configuration confirmed that local builds route requests through Next.js with matching web and auth origins, and the production overlay uses Caddy. The cached Next.js route loader confirmed that sign-in, auth options, board API paths, and board WebSocket paths resolve to the internal API, while page and static paths stay with Next.js. ESLint, Bun transpilation, and five existing tests passed. The sandbox denied access to the Docker daemon and refused a local TCP listener, so the sign-in and network-error Playwright cases still need to run against a started stack. [Playwright suite](../e2e/whiteboard.spec.ts)
 
+## CI browser failures on `902b6c5`
+
+GitHub Actions reported one passing Playwright test and four failures. The mobile assertion showed that Chromium clipped the sign-up link at 320 px. The header now constrains the wordmark column and reserves the space the actions need. A static Firefox fixture measured both sign-up controls inside the 320 px viewport, even after increasing the wordmark size. The Chromium assertion still needs a CI rerun. [Mobile styles](../apps/web/app/globals.css)
+
+A before-and-after Turbo fixture calling the actual Next.js configuration reproduced the empty rewrite list with the committed build configuration. After including `API_PROXY_TARGET` in the build task environment, Next.js generated both the API and WebSocket rewrites. Playwright now checks API health through the same proxy used by the browser. The sign-in error assertion is scoped to the account page so it ignores the app router’s separate accessibility announcement. [Turbo configuration](../turbo.json) · [Playwright startup](../playwright.config.ts) · [Browser suite](../e2e/whiteboard.spec.ts)
+
 Record the command, outcome, and relevant environment or dependency versions for each check when it runs.
