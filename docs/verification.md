@@ -60,4 +60,10 @@ The CI rerun passed the public preview, mobile layout, password sign-in, and sig
 
 An isolated Bun fixture exercised the updated helpers with stand-ins for the browser and server. It covered a delayed sharing update, a registration response that asks for a retry, and a registration error that needs to fail immediately. ESLint and Bun transpilation also passed.
 
+## Redis cleanup on `1fa4420`
+
+The CI log showed an exception from Bun’s Redis `unsubscribe` during server teardown. A direct Bun 1.5.0 check reproduced the synchronous throw when no subscription was active. The updated lifecycle waits for a pending subscription and unsubscribes only after it succeeds. Six local Bun tests passed, including the native cleanup regression. Four isolated tests with a Redis stand-in covered concurrent startup, shutdown during connect and subscribe, and retry after a failed connection. ESLint and the server bundle passed. Local sandbox restrictions prevented a live Redis restart test. CI integration now asserts that every test API process exits successfully. [Room bus test](../apps/server/tests/room-bus.test.ts) · [Integration suite](../apps/server/tests/integration.test.ts)
+
+The same run reported a 60-second timeout in both attempts of the collaboration browser test. No blocked action was shown in the supplied log. CI now prints the collaboration steps and applies a shorter timeout to browser actions and download events so a rerun can identify the stalled action. Checkout and artifact upload also moved to their Node.js 24 action versions to address the runner warning. [Browser suite](../e2e/whiteboard.spec.ts) · [Playwright configuration](../playwright.config.ts) · [CI workflow](../.github/workflows/ci.yml)
+
 Record the command, outcome, and relevant environment or dependency versions for each check when it runs.

@@ -67,9 +67,8 @@ class Room {
 
   private subscribe() {
     this.subscription.start().then(() => {
-      if (this.stopped) return this.subscription.stop();
       this.subscriptionReady = true;
-    }).catch((error) => warn('redis_subscribe', error));
+    }).catch((error) => { if (!this.stopped) warn('redis_subscribe', error); });
   }
 
   event(event: RoomEvent) {
@@ -147,6 +146,7 @@ class Room {
   }
 
   destroy() {
+    if (this.stopped) return;
     this.stopped = true;
     clearInterval(this.timer);
     void this.subscription.stop().catch(() => undefined);

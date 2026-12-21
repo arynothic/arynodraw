@@ -13,9 +13,9 @@ export default defineConfig({
   timeout: 60000,
   expect: { timeout: 12000 },
   workers: 1,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: process.env.CI ? [['list', { printSteps: true }], ['html', { open: 'never' }]] : 'list',
   retries: process.env.CI ? 1 : 0,
-  use: { baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  use: { baseURL, actionTimeout: 12000, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     { command: 'bun apps/server/src/index.ts', url: 'http://localhost:4000/api/health',

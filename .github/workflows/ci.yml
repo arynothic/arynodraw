@@ -30,7 +30,7 @@ jobs:
       API_PROXY_TARGET: http://127.0.0.1:4000
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
@@ -41,7 +41,7 @@ jobs:
           else
             bun install
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bun-lockfile
           path: bun.lock
@@ -57,7 +57,7 @@ jobs:
       - run: bun run test:e2e
         env:
           SCREENSHOTS: '1'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: browser-artifacts

@@ -64,9 +64,11 @@ async function exportElements(page: Page) {
   await page.getByRole('button', { name: 'Main menu' }).click();
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await page.getByLabel('Format').selectOption('json');
-  const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download export' }).click();
-  const file = await (await downloaded).path();
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 12000 }),
+    page.getByRole('button', { name: 'Download export' }).click(),
+  ]);
+  const file = await download.path();
   const data = await Bun.file(file).json() as { elements: BoardElement[] };
   return data.elements;
 }
@@ -122,52 +124,63 @@ test('two browser users converge, undo, and reconnect after offline edits', asyn
   let peerBrowser: Browser | undefined;
   let context: BrowserContext | undefined;
   try {
-    await register(page, 'Alex');
-    if (process.env.SCREENSHOTS === '1') await page.screenshot({ path: 'docs/screenshots/dashboard.png' });
-    await newBoard(page);
-    peerBrowser = await firefox.launch();
-    context = await peerBrowser.newContext({ viewport: { width: 1280, height: 800 } });
-    const peer = await context.newPage();
-    await register(peer, 'Morgan');
-    await invite(page, peer, 'EDITOR');
-    await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
-    await Promise.all([draw(page, 'Rectangle', 345, 235), draw(peer, 'Ellipse', 585, 300)]);
-    await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
-    await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
-    await count(page, 2); await count(peer, 2);
-    if (process.env.SCREENSHOTS === '1') await page.screenshot({ path: 'docs/screenshots/editor.png' });
-
-    await page.mouse.move(380, 275); await page.mouse.down(); await page.mouse.move(431, 308, { steps: 8 }); await page.mouse.up();
-    await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
-    await page.getByRole('button', { name: 'Undo', exact: true }).click();
-    await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
-    await page.getByRole('button', { name: 'Redo', exact: true }).click();
-    await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
-    const moved = (await exportElements(page)).find((item) => item.type === 'rectangle')!;
-    await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2);
-    await page.mouse.move(moved.x + moved.width, moved.y + moved.height);
-    await page.mouse.down();
-    await page.mouse.move(moved.x + moved.width + 40, moved.y + moved.height + 22, { steps: 8 });
-    await page.mouse.up();
-    await expect.poll(async () => {
-      const updated = (await exportElements(page)).find((item) => item.type === 'rectangle');
-      return updated?.width ?? 0;
-    }).toBeGreaterThan(moved.width);
-
-    await context.setOffline(true);
-    await expect(peer.getByTestId('save-status')).toContainText('Offline');
-    await draw(peer, 'Diamond', 700, 450);
-    await context.setOffline(false);
-    await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
-    await count(page, 3); await count(peer, 3);
-    const [left, right] = await Promise.all([exportElements(page), exportElements(peer)]);
-    expect(left).toEqual(right);
-    expect(left.map((element) => element.type).sort()).toEqual(['diamond', 'ellipse', 'rectangle']);
-    expect(left.find((element) => element.type === 'rectangle')?.x).toBeGreaterThan(345);
-
-    await page.getByRole('button', { name: 'Share', exact: true }).click();
-    await page.getByLabel('Role for Morgan').selectOption('VIEWER');
-    await expect(peer.getByTestId('save-status')).toContainText('View only');
-    await expect(peer.getByRole('button', { name: 'Rectangle', exact: true })).toBeDisabled();
+    await test.step('Register the owner and create the whiteboard', async () => {
+      await register(page, 'Alex');
+      if (process.env.SCREENSHOTS === '1') await page.screenshot({ path: 'docs/screenshots/dashboard.png' });
+      await newBoard(page);
+    });
+    const peer = await test.step('Register the editor in Firefox and join the whiteboard', async () => {
+      peerBrowser = await firefox.launch();
+      context = await peerBrowser.newContext({ viewport: { width: 1280, height: 800 } });
+      context.setDefaultTimeout(12000);
+      const editor = await context.newPage();
+      await register(editor, 'Morgan');
+      await invite(page, editor, 'EDITOR');
+      await expect(editor.getByTestId('save-status')).toHaveText(/All changes saved/);
+      return editor;
+    });
+    await test.step('Draw in both browsers and check that the shapes converge', async () => {
+      await Promise.all([draw(page, 'Rectangle', 345, 235), draw(peer, 'Ellipse', 585, 300)]);
+      await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+      await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
+      await count(page, 2); await count(peer, 2);
+      if (process.env.SCREENSHOTS === '1') await page.screenshot({ path: 'docs/screenshots/editor.png' });
+    });
+    await test.step('Move, undo, redo, and resize the rectangle', async () => {
+      await page.mouse.move(380, 275); await page.mouse.down(); await page.mouse.move(431, 308, { steps: 8 }); await page.mouse.up();
+      await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+      await page.getByRole('button', { name: 'Undo', exact: true }).click();
+      await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+      await page.getByRole('button', { name: 'Redo', exact: true }).click();
+      await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+      const moved = (await exportElements(page)).find((item) => item.type === 'rectangle')!;
+      await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2);
+      await page.mouse.move(moved.x + moved.width, moved.y + moved.height);
+      await page.mouse.down();
+      await page.mouse.move(moved.x + moved.width + 40, moved.y + moved.height + 22, { steps: 8 });
+      await page.mouse.up();
+      await expect.poll(async () => {
+        const updated = (await exportElements(page)).find((item) => item.type === 'rectangle');
+        return updated?.width ?? 0;
+      }).toBeGreaterThan(moved.width);
+    });
+    await test.step('Reconnect the offline editor and compare both exports', async () => {
+      await peer.context().setOffline(true);
+      await expect(peer.getByTestId('save-status')).toContainText('Offline');
+      await draw(peer, 'Diamond', 700, 450);
+      await peer.context().setOffline(false);
+      await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
+      await count(page, 3); await count(peer, 3);
+      const [left, right] = await Promise.all([exportElements(page), exportElements(peer)]);
+      expect(left).toEqual(right);
+      expect(left.map((element) => element.type).sort()).toEqual(['diamond', 'ellipse', 'rectangle']);
+      expect(left.find((element) => element.type === 'rectangle')?.x).toBeGreaterThan(345);
+    });
+    await test.step('Change the editor to a viewer and check drawing is disabled', async () => {
+      await page.getByRole('button', { name: 'Share', exact: true }).click();
+      await page.getByLabel('Role for Morgan').selectOption('VIEWER');
+      await expect(peer.getByTestId('save-status')).toContainText('View only');
+      await expect(peer.getByRole('button', { name: 'Rectangle', exact: true })).toBeDisabled();
+    });
   } finally { await context?.close(); await peerBrowser?.close(); }
 });

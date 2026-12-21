@@ -83,7 +83,8 @@ integration('real PostgreSQL and Redis replicas', () => {
   beforeAll(async () => { boot(4401); boot(4402); await Promise.all([health(first), health(second)]); }, 15000);
   afterAll(async () => {
     for (const child of children) child.kill();
-    await Promise.allSettled(children.map((child) => child.exited));
+    const codes = await Promise.all(children.map((child) => child.exited));
+    expect(codes).toEqual(children.map(() => 0));
   }, 20000);
 
   test('sessions, concurrent replica updates, viewer restrictions, live revocation, offline replay, and restart hydration', async () => {
@@ -138,7 +139,7 @@ integration('real PostgreSQL and Redis replicas', () => {
       const saved = readElements(a.doc);
       a.socket.close();
       children[0].kill();
-      await children[0].exited;
+      expect(await children[0].exited).toBe(0);
       boot(4401);
       await health(first);
       const restored = new Client(first, board.id, owner.cookie);

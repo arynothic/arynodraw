@@ -248,6 +248,8 @@ A **server instance**, also called a **replica**, is one running copy of the Ely
 
 Redis **publish/subscribe** delivers a message to listeners currently subscribed to a channel. Each active room subscribes to its own board channel. After an edit is committed, the writer sends a **revision notification**. The receiving room compares its state against the database, reads the missing committed changes, and broadcasts the delta to its browsers. Access changes publish an **access notification**. Temporary presence is sent through Redis as an event carrying the awareness payload. Origin IDs prevent the same replica from processing its own published message. [Redis bus](../apps/server/src/rooms/bus.ts) · [Room refresh](../apps/server/src/rooms/manager.ts)
 
+Rooms on the same API instance share one Redis subscriber connection. Room cleanup waits for any pending subscription attempt and unregisters the listener only after Redis has accepted it. A room stops receiving events as soon as cleanup begins, even if Redis is reconnecting. The publisher drops events it cannot send during a disconnect, and the room refresh reads committed changes from PostgreSQL to recover missed notifications. [Redis bus](../apps/server/src/rooms/bus.ts) · [Room refresh](../apps/server/src/rooms/manager.ts)
+
 Redis delivery can be interrupted. Active rooms check their board revision and current permissions every five seconds, so a missed revision notification can be recovered from PostgreSQL. A room with no connected clients is cleaned up after 30 seconds. When a replica restarts, it loads boards as clients join and rebuilds their document state from snapshots and the journal. View the two-replica scenario in the [integration test](../apps/server/tests/integration.test.ts).
 
 ## Assets, import, export, and version history
@@ -394,6 +396,10 @@ SCREENSHOTS=1 bun run test:e2e
 The browser tests use the default host and port settings in `playwright.config.ts`. With screenshot capture enabled, the suite writes captures under `docs/screenshots/`. CI also publishes browser artifacts. CI and Docker use a frozen dependency install when `bun.lock` exists. The lockfile is still pending a successful networked install, and runtime verification is tracked in the verification log. [Browser configuration](../playwright.config.ts) · [Browser suite](../e2e/whiteboard.spec.ts) · [CI workflow](../.github/workflows/ci.yml) · [Verification log](verification.md)
 
 The load script reads `LOAD_BOARD_ID` and `LOAD_SESSION_COOKIE`. Use a disposable board and keep the test cookie in your local shell. You can change the number of clients and rounds with `LOAD_CONNECTIONS` and `LOAD_ROUNDS`. `LOAD_WRITE=1` creates real elements and includes durable save measurements. The report contains counts, timing percentiles, and load-client resource usage. Record the database, Redis, and API setup alongside any measured result. [Load script](../scripts/load.ts)
+
+### Browser failure artifacts
+
+Open the GitHub Actions run summary and download `browser-artifacts`. The failed test directory under `test-results/` contains `error-context.md`, the failure screenshots, and `trace.zip`. Use `bun --bun playwright show-trace path/to/trace.zip` to inspect the actions, page state, and network requests. CI also prints the named collaboration steps in the job log. [Playwright trace viewer](https://playwright.dev/docs/trace-viewer)
 
 ### A manual collaboration check
 
