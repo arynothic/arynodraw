@@ -7,7 +7,23 @@ async function register(page: Page, label: string) {
   await page.getByLabel('Name').fill(label);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('testing-dedicated-passphrase');
-  await page.getByRole('button', { name: 'Create account' }).click();
+  const submit = async () => {
+    const [response] = await Promise.all([
+      page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/auth/sign-up/email'),
+      page.getByRole('button', { name: 'Create account' }).click(),
+    ]);
+    return response;
+  };
+  let response = await submit();
+  if (response.status() === 429) {
+    const retryAfter = await response.headerValue('x-retry-after') ?? await response.headerValue('retry-after');
+    const seconds = retryAfter === null ? NaN : Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      await Bun.sleep((Math.ceil(seconds) + 1) * 1000);
+      response = await submit();
+    }
+  }
+  expect(response.ok(), `Registration for ${label} returned HTTP ${response.status()}`).toBe(true);
   await expect(page).toHaveURL(/dashboard/);
   return email;
 }
@@ -24,7 +40,8 @@ async function draw(page: Page, tool: string, x: number, y: number) {
 async function invite(page: Page, target: Page, role: 'EDITOR' | 'VIEWER') {
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   const toggle = page.getByRole('checkbox', { name: 'Allow invitation links' });
-  if (!(await toggle.isChecked())) await toggle.check();
+  if (!(await toggle.isChecked())) await toggle.click();
+  await expect(toggle).toBeChecked();
   await page.getByLabel('Invitation role').selectOption(role);
   await page.getByRole('button', { name: 'Create invite link' }).click();
   const url = await page.getByLabel('Invitation link').inputValue();

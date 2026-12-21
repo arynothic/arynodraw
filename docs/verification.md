@@ -54,4 +54,10 @@ GitHub Actions reported one passing Playwright test and four failures. The mobil
 
 A before-and-after Turbo fixture calling the actual Next.js configuration reproduced the empty rewrite list with the committed build configuration. After including `API_PROXY_TARGET` in the build task environment, Next.js generated both the API and WebSocket rewrites. Playwright now checks API health through the same proxy used by the browser. The sign-in error assertion is scoped to the account page so it ignores the app router’s separate accessibility announcement. [Turbo configuration](../turbo.json) · [Playwright startup](../playwright.config.ts) · [Browser suite](../e2e/whiteboard.spec.ts)
 
+## Collaboration browser failure on `cfe4450`
+
+The CI rerun passed the public preview, mobile layout, password sign-in, and sign-in error tests. The collaboration test reached the Share dialog on its first attempt. Playwright’s `check()` call expected the checkbox to change immediately, but the UI waits for the API to save the sharing setting. The test now clicks and waits for the saved checkbox state. On the CI retry, registration stayed on `/register` and the output showed only the URL timeout. The helper now checks the HTTP response and retries once if the service returns `429` with a numeric retry delay. The full collaboration flow still needs a CI rerun. [Browser suite](../e2e/whiteboard.spec.ts)
+
+An isolated Bun fixture exercised the updated helpers with stand-ins for the browser and server. It covered a delayed sharing update, a registration response that asks for a retry, and a registration error that needs to fail immediately. ESLint and Bun transpilation also passed.
+
 Record the command, outcome, and relevant environment or dependency versions for each check when it runs.
