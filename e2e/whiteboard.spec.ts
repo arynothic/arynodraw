@@ -2,12 +2,14 @@ import { expect, firefox, test, type Browser, type BrowserContext, type Page } f
 import type { BoardElement } from '@aryno/types';
 
 async function register(page: Page, label: string) {
+  const email = `${label.toLowerCase()}-${crypto.randomUUID()}@example.test`;
   await page.goto('/register');
   await page.getByLabel('Name').fill(label);
-  await page.getByLabel('Email').fill(`${label.toLowerCase()}-${crypto.randomUUID()}@example.test`);
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('testing-dedicated-passphrase');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/dashboard/);
+  return email;
 }
 async function newBoard(page: Page) {
   await page.getByRole('button', { name: 'New whiteboard' }).last().click();
@@ -61,6 +63,42 @@ test('a guest can draw in the landing preview', async ({ page }) => {
   await expect(page.locator('.preview-shape')).toHaveCount(1);
   await page.getByRole('button', { name: 'Reset preview' }).click();
   await expect(page.locator('.preview-shape')).toHaveCount(0);
+});
+
+test('the landing controls fit a small screen and appearance survives a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Give your ideas/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Get started', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Open a board' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Dark mode' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('an existing account can sign in with its password', async ({ page }) => {
+  const email = await register(page, 'Returning');
+  await page.context().clearCookies();
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('testing-dedicated-passphrase');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/dashboard/);
+});
+
+test('a failed sign-in request reports the connection problem', async ({ page }) => {
+  await page.route('**/api/auth/sign-in/email', (route) => route.abort('internetdisconnected'));
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('offline@example.test');
+  await page.getByLabel('Password', { exact: true }).fill('testing-dedicated-passphrase');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Could not reach ArynoDraw');
+  await expect(page.getByRole('button', { name: 'Resend verification email' })).toHaveCount(0);
 });
 
 test('two browser users converge, undo, and reconnect after offline edits', async ({ page }) => {

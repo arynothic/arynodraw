@@ -65,7 +65,7 @@ export async function createBoard(userId: string, title: string, template?: stri
     insert(doc, elements);
     const row = await db.whiteboard.create({
       data: { ownerId: userId, title, preview: previewFor(doc), snapshot: {
-        create: { data: Y.encodeStateAsUpdate(doc), revision: 0 },
+        create: { data: new Uint8Array(Y.encodeStateAsUpdate(doc)), revision: 0 },
       } }, include: details,
     });
     return present(row, userId);
@@ -96,7 +96,7 @@ export async function duplicateBoard(userId: string, id: string) {
       insert(clone, elements);
       const row = await tx.whiteboard.update({
         where: { id: board.id }, data: { preview: previewFor(clone), snapshot: {
-          create: { revision: 0, data: Y.encodeStateAsUpdate(clone) },
+          create: { revision: 0, data: new Uint8Array(Y.encodeStateAsUpdate(clone)) },
         } }, include: details,
       });
       return present(row, userId);

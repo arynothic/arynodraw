@@ -8,5 +8,5 @@ function subscribe(change: () => void) {
 }
 
 export function useDarkTheme() {
-  return useSyncExternalStore(subscribe, () => document.documentElement.dataset.theme === 'dark', () => false);
+  return useSyncExternalStore(subscribe, () => document.documentElement.dataset.theme !== 'light', () => true);
 }

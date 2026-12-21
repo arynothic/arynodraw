@@ -19,7 +19,7 @@ export async function createVersion(id: string, actor: string, name: string) {
     const { doc, revision } = await loadDocument(tx, id);
     try {
       return await tx.whiteboardVersion.create({
-        data: { boardId: id, revision, authorId: actor, name, data: Y.encodeStateAsUpdate(doc) },
+        data: { boardId: id, revision, authorId: actor, name, data: new Uint8Array(Y.encodeStateAsUpdate(doc)) },
         select: summary,
       });
     } finally { doc.destroy(); }
@@ -74,7 +74,7 @@ export async function restoreVersion(id: string, versionId: string, actor: strin
       if (change) await writeRevision(tx, id, doc, revision + 1, change);
       return await tx.whiteboardVersion.create({ data: {
         boardId: id, revision: revision + Number(Boolean(change)), authorId: actor,
-        name: `Restored: ${version.name.slice(0, 100)}`, restoredFromId: versionId, data: Y.encodeStateAsUpdate(doc),
+        name: `Restored: ${version.name.slice(0, 100)}`, restoredFromId: versionId, data: new Uint8Array(Y.encodeStateAsUpdate(doc)),
       }, select: summary });
     } finally { doc.destroy(); previous.destroy(); }
   });

@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
     build:
       args:
-        NEXT_PUBLIC_API_URL: ""
+        API_PROXY_TARGET: ""
   proxy:
     image: caddy:2-alpine
     environment:

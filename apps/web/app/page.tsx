@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowDown, ArrowRight, Cloud, GitFork, Layers, MousePointer2, Shapes, Users } from 'lucide-react';
 import { Button } from '@aryno/ui';
 import { Brand } from '@/components/brand';
+import { ThemeToggle } from '@/components/theme';
 import { LandingPreview } from '@/features/landing-preview';
 
 const features = [
@@ -20,30 +21,42 @@ export default function Page() {
     <header className="landing-header"><div className="landing-nav">
       <Brand />
       <nav aria-label="Main navigation"><a href="#features">Features</a><a href="#use-cases">Use cases</a><a href="#try">Try the canvas</a></nav>
-      <div className="nav-actions"><Button asChild variant="ghost" size="sm"><Link href="/login">Log in</Link></Button>
+      <div className="nav-actions">
+        <ThemeToggle />
+        <Button asChild variant="ghost" size="sm"><Link href="/login">Log in</Link></Button>
         <Button asChild size="sm"><Link href="/register">Get started <ArrowRight size={14} /></Link></Button></div>
     </div></header>
     <main>
       <section className="hero">
-        <div className="hero-kicker"><span /> The collaborative whiteboard</div>
-        <h1>Give your ideas<br /><em>room to grow.</em></h1>
-        <p>Sketch a thought, connect the dots, or map a whole system.<br className="desktop-break" /> Think together on a whiteboard with room for it all.</p>
-        <div className="hero-actions">
-          <Button asChild><Link href="/register">Get started free <ArrowRight size={17} /></Link></Button>
-          <Button asChild variant="outline"><a href="#try">Try the canvas <ArrowDown size={15} /></a></Button>
+        <div className="hero-copy">
+          <p className="hero-kicker">The collaborative whiteboard</p>
+          <h1>Give your ideas <span>room to grow.</span></h1>
+          <p className="hero-description">Sketch ideas, plan projects, and map systems together on an infinite canvas.</p>
+          <div className="hero-actions">
+            <Button asChild><Link href="/register">Get started free <ArrowRight size={17} /></Link></Button>
+            <Button asChild variant="outline"><a href="#try">Try the canvas <ArrowDown size={15} /></a></Button>
+          </div>
+        </div>
+        <div id="try" className="preview-section" role="region" aria-label="Try the whiteboard">
+          <LandingPreview />
+          <p className="preview-caption">Drag a card or pick a drawing tool. Try it without signing in.</p>
         </div>
       </section>
-      <section id="try" className="preview-section" aria-label="Try the whiteboard"><LandingPreview /></section>
       <section id="features" className="landing-section">
         <h2>A canvas for the way you work</h2>
         <div className="feature-grid">{features.map(({ icon: Icon, title, copy }) => <article key={title}><span className="feature-icon"><Icon size={22} /></span><h3>{title}</h3><p>{copy}</p></article>)}</div>
       </section>
       <section id="use-cases" className="landing-section uses">
-        <h2>Start with a blank board or a template</h2>
-        <div className="feature-grid">{uses.map(({ icon: Icon, title, copy }) => <article key={title}><span className="feature-icon"><Icon size={22} /></span><h3>{title}</h3><p>{copy}</p></article>)}</div>
-        <Button asChild variant="outline"><Link href="/dashboard?scope=templates">Browse templates <ArrowRight size={16} /></Link></Button>
+        <div className="uses-header">
+          <h2>Start with a template</h2>
+          <Button asChild size="sm" variant="outline"><Link href="/dashboard?scope=templates">Browse templates <ArrowRight size={15} /></Link></Button>
+        </div>
+        <div className="use-grid">{uses.map(({ icon: Icon, title, copy }) => <article key={title}>
+          <Icon size={19} className="text-accent-foreground" />
+          <div><h3>{title}</h3><p>{copy}</p></div>
+        </article>)}</div>
       </section>
     </main>
-    <footer className="landing-footer"><Brand /><span>A shared canvas for big ideas.</span><Link href="/login">Log in</Link></footer>
+    <footer className="landing-footer"><Brand /><Link href="/login">Log in</Link></footer>
   </div>;
 }

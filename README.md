@@ -2,10 +2,11 @@
 
 ArynoDraw is a Bun-based collaborative whiteboard for sketching, diagramming, and planning. The editor uses a custom React Konva canvas with world coordinates and a Yjs document shared across browsers. PostgreSQL stores committed edits and Redis coordinates live rooms across backend replicas.
 
-The [architecture and implementation roadmap](docs/architecture.md) include the system diagram, database ER diagram, and design decisions. The [verification log](docs/verification.md) records checks and blockers.
+Start with the [team guide](docs/documentation.md) for a walkthrough of the codebase, collaboration flow, setup, and maintenance. The [architecture and implementation roadmap](docs/architecture.md) include the system diagram, database ER diagram, and design decisions. The [verification log](docs/verification.md) records checks and blockers.
 
 ## Features
 
+- Try drawing on the interactive system map before signing in. The app opens in a charcoal and blue theme and also offers Light mode.
 - Draw and arrange shapes, arrows, freehand strokes, text, sticky notes, and images. Move, resize, rotate, group, lock, align, distribute, and reorder elements.
 - Start from editable templates and find boards under Recent, My whiteboards, Shared with me, Starred, Archive, or Trash.
 - Invite collaborators by email or link. Assign viewer or editor access, revoke invitations, or remove collaborators.
@@ -17,7 +18,7 @@ The [architecture and implementation roadmap](docs/architecture.md) include the 
 
 | Layer | Technology and purpose |
 | --- | --- |
-| Web | Next.js App Router and React for routes and UI. TypeScript, Tailwind CSS, shadcn/ui components, and Lucide for the interface. |
+| Web | Next.js App Router and React for routes and UI. Tailwind CSS and shadcn/ui-style controls with Radix, Lucide icons, and Motion (Framer Motion) for short transitions and the SVG preview. |
 | Editor | React Konva for layered rendering and transforms. Rough.js for seeded sketch strokes. Zustand holds the current tool, camera, and selection. |
 | API and transport | Bun runs both apps. Elysia validates REST requests and serves WebSocket upgrades through Bun. Eden infers types for board reads and creation. |
 | Collaboration | WebSockets carry binary Yjs updates and ephemeral awareness. Yjs types merge disjoint edits and preserve text insertions. IndexedDB holds cached documents and offline edits. |
@@ -37,7 +38,7 @@ Paste the generated value into `BETTER_AUTH_SECRET` in `.env`.
 
 ```sh
 bun install
-docker compose up -d postgres redis
+docker compose up -d --wait postgres redis
 bun run db:generate
 bun run db:migrate
 bun run dev
@@ -56,14 +57,17 @@ Run `bun --bun prisma migrate dev --schema packages/database/prisma/schema.prism
 | `DATABASE_URL` | PostgreSQL connection URI for Bun and Prisma. |
 | `REDIS_URL` | Redis URI shared by backend replicas. |
 | `BETTER_AUTH_SECRET` | Private random secret of at least 32 characters, shared by replicas. |
-| `BETTER_AUTH_URL` | Public origin used by auth endpoints and callbacks. |
+| `BETTER_AUTH_URL` | Public origin used by auth endpoints and callbacks when running the API directly. Compose uses its public web origin. |
 | `WEB_ORIGIN` | Public browser origin allowed for REST and socket requests. |
 | `NEXT_PUBLIC_API_URL` | Browser API origin in a split deployment. Empty uses the website origin. Set at web build time. |
+| `API_PROXY_TARGET` | Internal API origin for optional Next.js rewrites of `/api` and `/ws`. Set at web build time. Local Compose sets it to `http://server:4000`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google OAuth credentials. |
 | `RESEND_API_KEY`, `MAIL_FROM` | Email provider key and verified sender. Required in production. |
 | `DEV_LOG_MAIL` | Print email links and addresses locally when no provider is configured. |
+| `DEV_DEMO_LOGIN` | Set to `true` to offer a test account on the local login page when email verification is disabled and development mail logging is enabled. |
 | `REQUIRE_EMAIL_VERIFICATION` | Set to `false` for development tests. Production enforces verification. |
 | `PORT` | Bun backend port, default `4000`. |
+| `SERVER_ENV` | Backend `NODE_ENV` in the base Compose stack, default `development`. The production overlay sets `production`. |
 | `TRUST_PROXY` | Set to `true` when the API is reachable only through the supplied proxy, which sets `X-Real-IP`. |
 | `PUBLIC_HOST` | DNS name for the production Caddy proxy and public HTTPS origin. |
 | `POSTGRES_PASSWORD` | Docker Compose database password. |
@@ -84,7 +88,7 @@ The authenticated endpoint is `/ws/boards/:boardId`. Binary frames use lib0 varu
 | Kind | Sender | Payload |
 | --- | --- | --- |
 | `0` | Both | Yjs SyncStep1 for state vectors. The server sends SyncStep2 and incremental SyncUpdate messages. |
-| `1` | Both | Yjs awareness. The browser submits cursor, selection, and tool state. The server assigns presence identity. |
+| `1` | Both | Yjs awareness carries cursor, selection, tool, and movement preview data. The server assigns presence identity. |
 | `2` | Editor | Sequence number and Yjs update. |
 | `3` | Editor | Sequence number, zero-based part number, final-part flag, and Yjs update fragment. |
 | JSON | Server | `ready`, `permission`, `received`, `saved`, `ping`, and `error`. |
@@ -98,13 +102,19 @@ After a commit, the replica publishes a room notification. Other replicas read c
 
 ## Docker deployment
 
-Run the full local stack using the settings in `.env`:
+Set `BETTER_AUTH_SECRET` in `.env` and run the full local stack. The build installs dependencies inside the images.
 
 ```sh
 docker compose up --build
 ```
 
-The migration service runs before the backend starts. Compose keeps PostgreSQL data in the `pgdata` volume. For the production overlay, configure DNS and set `PUBLIC_HOST`, a database password and matching internal URI, the auth secret, and email provider settings.
+The migration service runs before the backend starts. Open `http://localhost:3000` and check `http://localhost:3000/api/health` once the containers are up. Local Compose forwards `/api/*` and `/ws/*` from Next.js to `server:4000`. Port 4000 remains available on the host for direct API diagnostics. `docker compose ps -a` shows the completed migration service and health status. Compose keeps PostgreSQL data in the `pgdata` volume. For the production overlay, configure DNS and set `PUBLIC_HOST`, a database password and matching internal URI, the auth secret, and email provider settings.
+
+With the local stack running, `docker compose up -d --build web` rebuilds the frontend for UI changes.
+
+Starting only `web` serves the public drawing preview. To create a saved whiteboard, start the full stack and sign in. For local test accounts, set `REQUIRE_EMAIL_VERIFICATION=false` in `.env` and keep `DEV_LOG_MAIL=true` so you can register without a mail provider. If sign-in reports a connection problem, check `curl -fsS http://localhost:3000/api/health` and run `docker compose logs --tail=50 migrate server web` if the check fails.
+
+To display the dummy credentials and create the account on first use, also set `DEV_DEMO_LOGIN=true` and leave `RESEND_API_KEY` empty. Rebuild and open the local sign-in page, then click **Use test account**. The shortcut uses the ordinary registration and sign-in routes and is available only with loopback web and auth origins in a development environment.
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
@@ -119,12 +129,13 @@ bun run lint
 bun run typecheck
 bun run test
 RUN_INTEGRATION=1 bun run test
-NEXT_PUBLIC_API_URL=http://localhost:4000 bun run build
+export NEXT_PUBLIC_API_URL="" API_PROXY_TARGET=http://127.0.0.1:4000
+bun run build
 bun --bun playwright install chromium firefox
 bun run test:e2e
 ```
 
-The database-backed Bun suite creates accounts and exercises WebSocket authorization, cross-replica sync, durable acknowledgements, reconnection, restart recovery, and permission changes. The Playwright suite opens Chromium and Firefox sessions to exercise drawing, movement, undo and redo, convergent edits, and offline replay. Build the web app with the API origin specified in `playwright.config.ts` before running Playwright.
+The database-backed Bun suite creates accounts and exercises WebSocket authorization, cross-replica sync, durable acknowledgements, reconnection, restart recovery, and permission changes. The Playwright suite opens Chromium and Firefox sessions to exercise drawing, movement, undo and redo, convergent edits, and offline replay. Keep PostgreSQL and Redis running. Stop any existing app servers on ports 3000 and 4000 so Playwright starts the built web app and its test API. The service worker for offline reloads registers in production web builds.
 
 Set `SCREENSHOTS=1` when running Playwright to capture the landing page, dashboard, and editor under `docs/screenshots/`. CI uploads the captures as artifacts when the browser tests run. The implementation sandbox restricted Chromium startup, so the captures are pending.
 
@@ -137,12 +148,12 @@ Use an expendable board and a test session. `LOAD_CONNECTIONS`, `LOAD_ROUNDS`, a
 ## Trade-offs and remaining work
 
 - PostgreSQL row locks serialize writes within a board. Independent boards progress concurrently. Validation loads a candidate document before each save, prioritizing correctness over writes per second.
-- A board is capped at 5,000 stored elements and 8 MB of encoded Yjs state. Deleted structures count toward storage limits. Named checkpoints and restore audits share a 100-record limit. Automatic checkpoint retention keeps 20 unlinked records.
-- PNG and JPEG images have a 5 MB asset limit. PostgreSQL stores private image bytes. A private object-store adapter and offline image caching are possible follow-ups.
+- A board is capped at 5,000 stored elements and 8 MiB of encoded Yjs state. Deleted structures count toward storage limits. Named checkpoints and restore audits share a 100-record limit. Automatic checkpoint retention keeps 20 unlinked records.
+- PNG and JPEG images have a 5 MiB asset limit. PostgreSQL stores private image bytes. A private object-store adapter and offline image caching are possible follow-ups.
 - The local API rate limiter is per replica. Shared quotas can run at ingress. Redis is configured as a standalone service endpoint.
 - Dragging and transforms send lightweight preview outlines through awareness and commit finalized geometry. Text edits flush in small batches. Individual remote text caret indicators remain a possible follow-up.
 - The templates are editable starter diagrams. PDF export rasterizes the board. SVG preserves vectors and embeds uploaded images.
-- Full installs, builds, and environment-dependent tests remain pending. See the [verification log](docs/verification.md).
+- A local Compose build and API readiness check passed. Browser and database integration test results are still pending. See the [verification log](docs/verification.md).
 
 ## Maintaining the documentation
 

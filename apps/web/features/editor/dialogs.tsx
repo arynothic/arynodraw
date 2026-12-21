@@ -7,7 +7,9 @@ import { templates } from '@aryno/collaboration';
 import type { BoardElement, BoardIdentity, MemberRole, PublicUser } from '@aryno/types';
 import { Dialog } from '@/components/dialog';
 import { Avatar } from '@/components/avatar';
+import { useDarkTheme } from '@/hooks/use-theme';
 import { json, request } from '@/lib/api';
+import { elementInk } from './appearance';
 import { contentBounds, resolveArrow } from './geometry';
 import { exportBoard, type ExportFormat } from './transfer';
 
@@ -98,18 +100,23 @@ export function ShareDialog({ board, close, changed }: { board: BoardIdentity; c
 }
 
 function VersionMiniature({ elements }: { elements: BoardElement[] }) {
+  const dark = useDarkTheme();
   const map = new Map(elements.map((item) => [item.id, item]));
   const resolved = elements.map((item) => resolveArrow(item, map));
   const box = contentBounds(resolved);
   return <svg className="version-preview" viewBox={`${box.x - 20} ${box.y - 20} ${box.width + 40} ${box.height + 40}`} aria-label="Checkpoint preview">
-    {resolved.map((element) => <g key={element.id} transform={`translate(${element.x} ${element.y}) rotate(${element.rotation})`} opacity={element.opacity}>
-      {'points' in element ? <polyline points={element.points.join(' ')} stroke={element.stroke} strokeWidth={element.strokeWidth} fill="none" />
-        : element.type === 'ellipse' || element.type === 'circle'
-          ? <ellipse cx={element.width / 2} cy={element.height / 2} rx={element.width / 2} ry={element.height / 2} fill={element.fill} stroke={element.stroke} />
-          : element.type === 'diamond' ? <polygon points={`${element.width / 2},0 ${element.width},${element.height / 2} ${element.width / 2},${element.height} 0,${element.height / 2}`}
-            fill={element.fill} stroke={element.stroke} /> : <rect width={element.width} height={element.height} rx={element.cornerRadius} fill={element.fill} stroke={element.stroke} />}
-      {'text' in element && <text x="8" y={element.fontSize + 8} fontSize={element.fontSize} fontFamily={element.fontFamily} fill={element.stroke}>{element.text.slice(0, 70)}</text>}
-    </g>)}
+    {resolved.map((element) => {
+      const stroke = elementInk(element, dark);
+      const shapeStyle = { fill: element.fill, stroke };
+      return <g key={element.id} transform={`translate(${element.x} ${element.y}) rotate(${element.rotation})`} opacity={element.opacity}>
+        {'points' in element ? <polyline points={element.points.join(' ')} stroke={stroke} strokeWidth={element.strokeWidth} fill="none" />
+          : element.type === 'ellipse' || element.type === 'circle'
+            ? <ellipse cx={element.width / 2} cy={element.height / 2} rx={element.width / 2} ry={element.height / 2} {...shapeStyle} />
+            : element.type === 'diamond' ? <polygon points={`${element.width / 2},0 ${element.width},${element.height / 2} ${element.width / 2},${element.height} 0,${element.height / 2}`}
+              {...shapeStyle} /> : <rect width={element.width} height={element.height} rx={element.cornerRadius} {...shapeStyle} />}
+        {'text' in element && <text x="8" y={element.fontSize + 8} fontSize={element.fontSize} fontFamily={element.fontFamily} fill={stroke}>{element.text.slice(0, 70)}</text>}
+      </g>;
+    })}
   </svg>;
 }
 

@@ -5,7 +5,7 @@ import { setTheme } from './theme';
 
 export function Bootstrap() {
   useEffect(() => {
-    setTheme(localStorage.getItem('aryno:theme') ?? 'light');
+    setTheme(localStorage.getItem('aryno:theme') ?? 'dark');
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
     void navigator.serviceWorker.register('/sw.js').then(async () => {
       const { active } = await navigator.serviceWorker.ready;

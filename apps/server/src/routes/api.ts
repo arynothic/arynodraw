@@ -1,6 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '@aryno/database';
-import { googleEnabled } from '@aryno/auth';
+import { demoAccount, googleEnabled } from '@aryno/auth';
 import { templates } from '@aryno/collaboration';
 import { MAX_IMAGE } from '@aryno/validation';
 import { changeBoard, createBoard, duplicateBoard, getBoard, listBoards } from '../services/boards';
@@ -35,7 +35,9 @@ export const apiRoutes = new Elysia({ prefix: '/api' })
       return status(503, { status: 'unavailable' as const });
     }
   }, { response: { 200: t.Object({ status: t.Literal('ok') }), 503: t.Object({ status: t.Literal('unavailable') }) } })
-  .get('/auth-options', () => ({ google: googleEnabled }), { response: t.Object({ google: t.Boolean() }) })
+  .get('/auth-options', () => ({ google: googleEnabled, demo: demoAccount }), {
+    response: t.Object({ google: t.Boolean(), demo: t.Nullable(t.Object({ email: t.String(), password: t.String() })) }),
+  })
   .get('/templates', () => [...templates])
   .get('/users/me', ({ request }) => getProfile(request.headers))
   .patch('/users/me', ({ body, request }) => updateProfile(request.headers, body),

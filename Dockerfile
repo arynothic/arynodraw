@@ -15,10 +15,12 @@ CMD ["bun", "run", "--filter", "@aryno/server", "start"]
 
 FROM deps AS web-build
 ARG NEXT_PUBLIC_API_URL=""
+ARG API_PROXY_TARGET=""
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV API_PROXY_TARGET=${API_PROXY_TARGET}
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build bun run db:generate
-RUN bun run --filter @aryno/web build
+RUN CI=1 bun run --filter @aryno/web build
 
 FROM web-build AS web
 WORKDIR /app

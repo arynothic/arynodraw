@@ -44,13 +44,14 @@ services:
       DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://arynodraw:arynodraw@postgres:5432/arynodraw}
       REDIS_URL: ${COMPOSE_REDIS_URL:-redis://redis:6379}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
+      BETTER_AUTH_URL: ${WEB_ORIGIN:-http://localhost:3000}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
       DEV_LOG_MAIL: ${DEV_LOG_MAIL:-true}
+      DEV_DEMO_LOGIN: ${DEV_DEMO_LOGIN:-false}
       REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-true}
     ports:
       - "127.0.0.1:4000:4000"
@@ -70,7 +71,8 @@ services:
       context: .
       target: web
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL-http://localhost:4000}
+        NEXT_PUBLIC_API_URL: ""
+        API_PROXY_TARGET: http://server:4000
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:

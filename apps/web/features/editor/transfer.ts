@@ -1,5 +1,6 @@
 import type { BoardElement } from '@aryno/types';
 import { assetUrl } from '@/lib/api';
+import { elementInk } from './appearance';
 import { contentBounds, resolveArrow } from './geometry';
 import { roughPaths } from './render';
 
@@ -35,7 +36,7 @@ function arrowHead(x: number, y: number, fromX: number, fromY: number, width: nu
 }
 function vectorElement(element: BoardElement, images: Record<string, string>, dark: boolean) {
   const { width, height, fill, strokeWidth, opacity } = element;
-  const stroke = dark && fill === 'transparent' && element.stroke === '#232631' ? '#e4e1ed' : element.stroke;
+  const stroke = elementInk(element, dark);
   const dash = element.strokeStyle === 'dashed' ? '10 7' : element.strokeStyle === 'dotted' ? '2 5' : '';
   const style = `stroke="${stroke}" stroke-width="${strokeWidth}" stroke-dasharray="${dash}" fill="${fill}" stroke-linejoin="round" stroke-linecap="round"`;
   const paths = roughPaths({ ...element, stroke });
@@ -93,7 +94,7 @@ export async function exportBoard(boardId: string, name: string, source: BoardEl
   const content = contentBounds(elements);
   const width = Math.ceil(content.width + 48), height = Math.ceil(content.height + 48);
   const outputWidth = Math.round(width * options.scale), outputHeight = Math.round(height * options.scale);
-  const background = options.transparent ? 'none' : options.dark ? '#191922' : '#ffffff';
+  const background = options.transparent ? 'none' : options.dark ? '#0b1119' : '#ffffff';
   const xml = `<svg xmlns="http://www.w3.org/2000/svg" width="${outputWidth}" height="${outputHeight}" viewBox="${content.x - 24} ${content.y - 24} ${width} ${height}">
     <rect x="${content.x - 24}" y="${content.y - 24}" width="${width}" height="${height}" fill="${background}"/>
     ${elements.map((element) => vectorElement(element, images, options.dark)).join('')}

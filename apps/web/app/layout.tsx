@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Bootstrap } from '@/components/bootstrap';
+import { MotionProvider } from '@/components/motion-provider';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning><body><Bootstrap />{children}</body></html>;
+  return <html lang="en" data-theme="dark" suppressHydrationWarning><body><Bootstrap /><MotionProvider>{children}</MotionProvider></body></html>;
 }

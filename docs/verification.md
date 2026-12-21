@@ -18,6 +18,34 @@
 - `bun install` could not resolve the registry host. Several required packages, including Yjs, Elysia, Better Auth, and React Konva, were unavailable locally. A reproducible `bun.lock` could not be generated.
 - The sandbox refused TCP listeners, including a Bun listener bound to loopback. The Docker daemon socket denied access. The required services could not be started for integrated verification.
 - Headless Chromium exited on restricted socket operations. Browser captures and load measurements remain pending.
-- Cached ESLint passed on the source tree. TypeScript checks for the shared types, validation, database, and UI packages passed using cached dependencies. The complete workspace TypeScript check, Next.js production build, and package-dependent tests remain pending.
+- Cached ESLint passed on the source tree. TypeScript checks for the shared types, validation, database, and UI packages passed using cached dependencies. At that stage the complete workspace TypeScript check, Next.js production build, and package-dependent tests were still pending.
+
+## Compose recheck on 2026-12-22
+
+Docker Compose 5.8.1 validated both configurations with `docker compose config --quiet` and `docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet`. The production check used test values for required variables. The daemon socket returned permission denied in the sandbox, so that check covered configuration only.
+
+## Next.js Docker build dependency check
+
+Next.js 16.5.3 reported missing `@types/node` in a workspace fixture matching the original dependency declarations. That condition triggers its fallback install, which can fail with `ENOENT` in the Bun image. After declaring `@types/node` in the web workspace, the same Next.js TypeScript setup check passed with the cached packages. The Docker web build runs in CI mode so missing prerequisites surface directly. Docker daemon access and registry DNS still blocked a full rebuild and lockfile generation in this session.
+
+The next Docker run compiled the web app and reported six TypeScript errors in board and version persistence. Reproduced all six with the generated Prisma 6.19.3 client and the reported Yjs return type. Copying the encoded bytes into an `ArrayBuffer`-backed `Uint8Array` cleared all six errors in the targeted check. The affected API source also bundled successfully with dependencies marked external.
+
+## Local Compose startup
+
+The developer’s `docker compose up -d --build` output showed the web, API, and migration images built. PostgreSQL and Redis reported healthy, the one-shot migration container exited, and both app containers reported running. `GET /api/health` returned `{"status":"ok"}`, confirming the local API could query the `Whiteboard` table and ping Redis. The separate sandbox still could not reach the Docker daemon or host API. Browser registration, board creation, and collaboration still need a recorded smoke test.
+
+## Frontend polish and local demo account
+
+Tailwind compiled the new shared component styles. Cached ESLint, Bun transpilation, and the five geometry and image tests passed. Seven isolated Bun checks covered the demo account configuration, including loopback development, disabled demo login, required verification, configured mail delivery, remote origins, and production. The checks used stubbed auth dependencies. The sandbox’s registry and Docker restrictions still prevent verifying the updated build and demo sign-in in a real browser here.
+
+## Charcoal and blue interface
+
+Tailwind compiled the updated palette and controls. ESLint, Bun transpilation, Compose configuration validation, and five geometry and image tests passed. The main text, muted text, and primary button color pairs checked at 4.5:1 or higher in both palettes.
+
+Firefox rendered the landing markup with the compiled styles in a static review fixture. The dark desktop, light desktop, and 320 px mobile layouts were inspected. The mobile check confirmed that the sign-up and preview controls fit after a header spacing adjustment. The fixture used cached React dependencies and skipped animation and hydration. The Playwright case for narrow screens and theme persistence still needs a running app. [Browser test](../e2e/whiteboard.spec.ts)
+
+## Local sign-in routing
+
+Resolved Compose configuration confirmed that local builds route requests through Next.js with matching web and auth origins, and the production overlay uses Caddy. The cached Next.js route loader confirmed that sign-in, auth options, board API paths, and board WebSocket paths resolve to the internal API, while page and static paths stay with Next.js. ESLint, Bun transpilation, and five existing tests passed. The sandbox denied access to the Docker daemon and refused a local TCP listener, so the sign-in and network-error Playwright cases still need to run against a started stack. [Playwright suite](../e2e/whiteboard.spec.ts)
 
 Record the command, outcome, and relevant environment or dependency versions for each check when it runs.

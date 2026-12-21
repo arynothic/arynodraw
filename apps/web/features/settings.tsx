@@ -11,14 +11,14 @@ import { authClient, json, request, RequestError } from '@/lib/api';
 import { logOut } from './account';
 
 export function Settings() {
-  const [profile, setProfile] = useState({ name: '', email: '', image: '', theme: 'light', snap: false });
+  const [profile, setProfile] = useState({ name: '', email: '', image: '', theme: 'dark', snap: false });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     void request<{ name: string; email: string; image: string | null; preferences: { theme: string; snap: boolean } | null }>('/users/me')
       .then((value) => { setProfile({ name: value.name, email: value.email, image: value.image ?? '',
-        theme: value.preferences?.theme ?? 'light', snap: value.preferences?.snap ?? false }); setLoaded(true); })
+        theme: value.preferences?.theme ?? localStorage.getItem('aryno:theme') ?? 'dark', snap: value.preferences?.snap ?? false }); setLoaded(true); })
       .catch((err) => { if (err instanceof RequestError && err.status === 401) location.replace('/login'); else setError('Settings could not be loaded.'); });
   }, []);
   async function save(event: FormEvent) {

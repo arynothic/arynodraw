@@ -5,19 +5,22 @@
 ```mermaid
 flowchart LR
   Browser["Browser · Next.js UI · React Konva · Yjs"] <--> Edge["TLS reverse proxy"]
-  Browser <--> IDB["IndexedDB · per-account board cache"]
+  Browser <--> IDB["IndexedDB · board documents"]
+  Browser <--> LocalStore["Local storage · last known board access"]
   Edge --> Web["Next.js · Bun"]
   Edge --> API1["Elysia · Bun replica A"]
   Edge --> API2["Elysia · Bun replica B"]
   API1 <--> DB["PostgreSQL · Prisma · Better Auth"]
   API2 <--> DB
-  API1 <--> Redis["Redis · room updates and awareness"]
+  API1 <--> Redis["Redis · room notifications and awareness"]
   API2 <--> Redis
   API1 -.-> Mail["Email delivery"]
   API2 -.-> Mail
 ```
 
-The REST API owns accounts, metadata, permissions, assets, and versions. Each socket is admitted with a Better Auth session and a current board role. PostgreSQL is authoritative for committed changes. Redis publishes room events across replicas. Browsers cache Yjs documents and their last known access in IndexedDB, then reauthenticate before uploading offline changes.
+The REST API owns accounts, metadata, permissions, assets, and versions. Each socket is admitted with a Better Auth session and a current board role. PostgreSQL is authoritative for committed changes. Redis publishes revision and access notifications and relays awareness across replicas. The standard Compose stack runs one API instance. The diagram shows how multiple instances can share PostgreSQL and Redis.
+
+IndexedDB caches Yjs documents per account and board. A viewer uses a separate cache from a board editor or owner, so a downgrade opens the viewer document without replaying local edits. The browser stores the last known role with cached board metadata in local storage and reauthenticates before uploading offline changes. Production web builds register a service worker to cache the editor shell for offline reloads.
 
 ## 2. Monorepo structure
 
@@ -36,7 +39,7 @@ packages/
   ui/         shared shadcn/ui components
 ```
 
-Bun Workspaces link local packages. Turborepo orchestrates build, lint, and type checks.
+Bun Workspaces link local packages. Turborepo runs development, build, and type-check tasks. The root lint script runs ESLint directly.
 
 ## 3. Database schema
 
@@ -56,7 +59,8 @@ erDiagram
   WHITEBOARD ||--o{ WHITEBOARD_ASSET : contains
   WHITEBOARD ||--o{ STARRED_WHITEBOARD : receives
   USER ||--o{ WHITEBOARD_INVITATION : issues
-  USER ||--o{ WHITEBOARD_VERSION : records
+  USER |o--o{ WHITEBOARD_VERSION : records
+  WHITEBOARD_VERSION |o--o{ WHITEBOARD_VERSION : source_for
   VERIFICATION {
     string id PK
     string identifier
@@ -65,7 +69,7 @@ erDiagram
   }
 ```
 
-Board membership and stars have composite keys. A board has a monotonically increasing revision. Journal entries are unique by board and revision. Snapshots record the revision they cover. One PostgreSQL row lock per board serializes authorized document writes, access changes, restores, and compaction. A read reconstructs a document from a consistent snapshot and its later journal entries. Whiteboard deletion is soft. Invitation secrets are stored as digests with optional email binding, expiry, and revocation.
+Board membership and stars have composite keys. A board has a monotonically increasing revision. Journal entries are unique by board and revision. One PostgreSQL row lock per board serializes authorized document writes, access changes, restores, and compaction. Every 50 revisions, the write transaction creates an automatic checkpoint, updates the snapshot, and removes covered journal entries. A read reconstructs a document from a consistent snapshot and its later journal entries. Whiteboard deletion is soft. Invitation secrets are stored as digests with optional email binding, expiry, and revocation. [Prisma schema](../packages/database/prisma/schema.prisma)
 
 ## 4. WebSocket communication
 
@@ -73,14 +77,16 @@ Clients connect to `/ws/boards/:boardId`. The server checks the Origin, session,
 
 | Kind | Direction | Payload |
 | --- | --- | --- |
-| 0 | Both | Yjs sync envelope. The client requests missing server changes with SyncStep1. An editor can submit missing offline changes after receiving the server vector. |
-| 1 | Both | Yjs awareness envelope. The server sanitizes cursor, selection, and tool data, then supplies identity from the authenticated session. |
+| 0 | Both | Yjs SyncStep1 carries state vectors. The server replies with SyncStep2 and sends committed changes using SyncUpdate. |
+| 1 | Both | Yjs awareness envelope. The server validates cursor, selection, tool, and movement preview data and supplies identity from the authenticated session. |
 | 2 | Client → server | Submission sequence followed by a length-prefixed Yjs update. |
 | 3 | Client → server | Submission sequence, fragment index, final-fragment flag, and a length-prefixed update fragment. |
 | Text | Server → client | JSON `ready`, `received`, `saved`, `permission`, `error`, or `ping` events. |
 | Text | Client → server | JSON `pong` heartbeat response. |
 
-The server sends the current role and vector during the handshake. It acknowledges receipt before attempting a write and sends `saved` after the database commits. Reconnecting editors compute a new delta from the server vector. Revoked users lose write access immediately at the durable boundary. A slow socket reconnects and catches up from its vector. Redis events are room-scoped and origin-tagged. Periodic database reconciliation repairs missed Redis events.
+The server sends the current role and state vector during the handshake. A reconnecting editor computes a delta from that vector. Each client can have one submission in flight. The client splits larger updates into fragments of at most 512 KiB, with an 8 MiB maximum per submission. The server sends `received` after it has the whole submission and `saved` after the database commits. The write transaction checks the current role before applying the update.
+
+An active room rechecks access and the latest committed revision every five seconds. Redis notifications trigger an immediate check and carry the sending replica’s ID. A slow socket can reconnect and fetch missed updates from its vector. The server sends a heartbeat every 15 seconds and closes sockets whose last response is more than 45 seconds old.
 
 ## 5. CRDT document structure
 

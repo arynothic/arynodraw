@@ -146,10 +146,10 @@ function MiniMap({ elements, width, height }: { elements: BoardElement[]; width:
         const rect = bounds(item);
         return <rect key={item.id} x={(rect.x - box.x) * ratio + offsetX} y={(rect.y - box.y) * ratio + offsetY}
           width={Math.max(1, rect.width * ratio)} height={Math.max(1, rect.height * ratio)}
-          fill={item.fill === 'transparent' ? '#bab0d6' : item.fill} stroke="#9a8bb8" strokeWidth=".65" rx="1" />;
+          fill={item.fill === 'transparent' ? 'var(--thumbnail-stroke)' : item.fill} stroke="var(--thumbnail-stroke)" strokeWidth=".65" rx="1" />;
       })}
       <rect x={(view.x - box.x) * ratio + offsetX} y={(view.y - box.y) * ratio + offsetY} width={width / camera.zoom * ratio}
-        height={height / camera.zoom * ratio} fill="#8165ed16" stroke="#8165ed" strokeWidth="1" />
+        height={height / camera.zoom * ratio} fill="var(--accent)" fillOpacity=".12" stroke="var(--accent)" strokeWidth="1" />
     </svg>
   </button>;
 }
@@ -378,7 +378,7 @@ function Editor({ board, user, provider, changed }: { board: BoardIdentity; user
             <Input aria-label="Whiteboard title" value={name} readOnly={!canEdit || !state.socketOpen} maxLength={120} onChange={(event) => setName(event.target.value)}
               onBlur={(event) => { if (event.currentTarget.value.trim() !== board.title) event.currentTarget.form?.requestSubmit(); }} />
           </form>
-          <span className="save-status" role="status" data-testid="save-status">
+          <span className="save-status" role="status" data-status={state.status} data-testid="save-status">
             {state.socketOpen ? <Cloud size={12} /> : <CloudOff size={12} />} {statusLabels[state.status]}
           </span>
         </div>

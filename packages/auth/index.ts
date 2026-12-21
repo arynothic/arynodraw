@@ -18,6 +18,12 @@ if (production && (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM)) {
 const googleId = process.env.GOOGLE_CLIENT_ID;
 const googleSecret = process.env.GOOGLE_CLIENT_SECRET;
 export const googleEnabled = Boolean(googleId && googleSecret);
+export const demoAccount = !production && process.env.DEV_DEMO_LOGIN === 'true' &&
+  process.env.REQUIRE_EMAIL_VERIFICATION === 'false' && process.env.DEV_LOG_MAIL === 'true' &&
+  !process.env.RESEND_API_KEY && [webOrigin, authOrigin].every((origin) =>
+    ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname))
+  ? { email: 'demo@arynodraw.test', password: 'ArynoDrawDemo!2026' }
+  : null;
 
 export const auth = betterAuth({
   appName: 'ArynoDraw',

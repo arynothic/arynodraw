@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Archive, ArrowDownUp, ArrowUpRight, Clock, Copy, Ellipsis, Folder, Grid2X2, LayoutTemplate, Link2, List, Pencil, Plus, Search, Settings, Star, Trash2, Users } from 'lucide-react';
-import { Button, Input } from '@aryno/ui';
-import { templates } from '@aryno/collaboration';
+import { Button, Input, Skeleton } from '@aryno/ui';
+import { templateElements, templates } from '@aryno/collaboration';
+import * as m from 'motion/react-m';
 import type { BoardIdentity, PublicUser } from '@aryno/types';
 import { Avatar } from '@/components/avatar';
 import { Brand } from '@/components/brand';
@@ -25,7 +26,7 @@ type Scope = typeof sections[number]['key'];
 function dateTime(value: string) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(value)); }
 
 export function Thumbnail({ preview }: { preview: BoardIdentity['preview'] }) {
-  const useful = preview.filter((item) => item.width > 2 && item.height > 2);
+  const useful = preview.filter((item) => item.width > 2 || item.height > 2);
   const minX = Math.min(...useful.map((item) => item.x));
   const minY = Math.min(...useful.map((item) => item.y));
   const width = Math.max(1, ...useful.map((item) => item.x + item.width - minX));
@@ -34,7 +35,7 @@ export function Thumbnail({ preview }: { preview: BoardIdentity['preview'] }) {
     {useful.length ? <svg viewBox={`-15 -15 ${width + 30} ${height + 30}`}>
       {useful.map((item, i) => {
         const x = item.x - minX, y = item.y - minY;
-        const attrs = { fill: item.fill === 'transparent' ? 'none' : item.fill, stroke: '#8575b0', strokeWidth: 1.5, vectorEffect: 'non-scaling-stroke' };
+        const attrs = { fill: item.fill === 'transparent' ? 'none' : item.fill, stroke: 'var(--thumbnail-stroke)', strokeWidth: 1.4, vectorEffect: 'non-scaling-stroke' };
         if (item.type === 'ellipse' || item.type === 'circle') return <ellipse key={i} cx={x + item.width / 2} cy={y + item.height / 2} rx={item.width / 2} ry={item.height / 2} {...attrs} />;
         if (item.type === 'line' || item.type === 'arrow') return <line key={i} x1={x} y1={y} x2={x + item.width} y2={y + item.height} {...attrs} />;
         return <rect key={i} x={x} y={y} width={item.width} height={item.height} rx={4} {...attrs} />;
@@ -121,11 +122,17 @@ export function Dashboard() {
     if (dialog?.kind === 'rename') void run(() => request(`/boards/${dialog.board!.id}`, json('PATCH', { title })));
     if (dialog?.kind === 'trash') void run(() => request(`/boards/${dialog.board!.id}`, { method: 'DELETE' }));
   }
-  const heading = sections.find((item) => item.key === scope)!.label;
+  const currentSection = sections.find((item) => item.key === scope)!;
+  const visibleTemplates = useMemo(() => {
+    if (scope !== 'templates') return [];
+    const term = query.toLowerCase();
+    return templates.filter((item) => item.name.toLowerCase().includes(term))
+      .map((item) => ({ ...item, preview: templateElements(item.id) }));
+  }, [query, scope]);
+  const EmptyIcon = query ? Search : currentSection.icon;
   return <div className="dashboard">
     <aside className="dashboard-sidebar">
       <Brand href="/dashboard" />
-      <Button disabled={offline || busy} onClick={() => open({ kind: 'new' })}><Plus size={17} /> New whiteboard</Button>
       <nav aria-label="Whiteboard library">
         {sections.map(({ key, label, icon: Icon }) =>
           <button key={key} type="button" aria-current={scope === key ? 'page' : undefined} onClick={() => selectSection(key)}>
@@ -136,23 +143,30 @@ export function Dashboard() {
     </aside>
     <main className="library">
       <header className="library-header">
-        <label className="search-field"><Search size={17} /><Input aria-label="Search whiteboards" placeholder="Search whiteboards…" value={query}
+        <label className="search-field"><Search size={17} /><Input type="search" aria-label={scope === 'templates' ? 'Search templates' : 'Search whiteboards'}
+          placeholder={scope === 'templates' ? 'Search templates…' : 'Search whiteboards…'} value={query}
           onChange={(event) => setQuery(event.target.value)} /></label>
         {person && <details className="profile-menu"><summary aria-label="Account menu"><Avatar user={person} size={33} /></summary>
           <div className="menu-panel"><Link href="/settings">Account settings</Link><button onClick={() => void run(logOut, false)}>Log out</button></div></details>}
       </header>
       <section className="library-main">
         <div className="library-intro">
-          <div><h1>{heading}</h1><p>{scope === 'templates' ? 'Start from an editable diagram.' : scope === 'trash' ?
-            'Restore whiteboards you’ve moved to trash.' : scope === 'recent' ? 'Pick up where you left off.' : 'Manage the whiteboards in this collection.'}</p></div>
+          <div><h1>{currentSection.label}</h1>
+            {scope === 'templates' && <p>Start from an editable diagram.</p>}
+            {scope === 'trash' && <p>Restore whiteboards you’ve moved to trash.</p>}
+          </div>
           {scope !== 'trash' && <Button disabled={offline || busy} onClick={() => open({ kind: 'new' })}><Plus size={17} /> New whiteboard</Button>}
         </div>
         {offline && <p className="notice">Offline. Showing whiteboards previously opened on this device.</p>}
         {error && <p className="error-message" role="alert">{error}</p>}
-        {scope === 'templates' ? <div className="board-grid">{templates.filter((item) => item.name.toLowerCase().includes(query.toLowerCase())).map((item, i) =>
-          <button disabled={busy || offline} className="template-card" key={item.id} onClick={() => void run(() => create(item.name, item.id), false)}>
-            <span className={`template-art art-${i % 3}`}><LayoutTemplate size={30} strokeWidth={1.5} /></span><strong>{item.name}</strong><ArrowUpRight size={15} />
-          </button>)}</div> : <>
+        {scope === 'templates' ? (visibleTemplates.length ? <div className="board-grid">{visibleTemplates.map((item) =>
+          <button disabled={busy || offline} className="board-card template-card" key={item.id} onClick={() => void run(() => create(item.name, item.id), false)}>
+            <Thumbnail preview={item.preview} />
+            <span className="template-label"><strong>{item.name}</strong><ArrowUpRight size={15} /></span>
+          </button>)}</div> : <div className="empty-state">
+            <span className="feature-icon"><Search size={20} /></span><h2>No matching templates</h2>
+            <Button variant="outline" onClick={() => setQuery('')}>Clear search</Button>
+          </div>) : <>
           <div className="library-options">
             <label><ArrowDownUp size={15} /><select aria-label="Sort whiteboards" value={sort} onChange={(event) => setSort(event.target.value)}>
               <option value="recent">Last modified</option><option value="oldest">Oldest first</option><option value="title">Title</option>
@@ -162,11 +176,17 @@ export function Dashboard() {
                 aria-pressed={view === value} onClick={() => { setView(value); localStorage.setItem('aryno:dashboardView', value); }}><Icon size={16} /></Button>)}
             </div>
           </div>
-          {pending && !list.length ? <div className="board-grid" aria-label="Loading whiteboards">{[0, 1, 2].map((item) => <div key={item} className="skeleton" />)}</div> :
-            !list.length ? <div className="empty-state"><Folder size={30} /><h2>{query ? 'No matching whiteboards' : 'No whiteboards here yet'}</h2>
+          {pending && !list.length ? <div className="board-grid" role="status" aria-label="Loading whiteboards">{[0, 1, 2].map((item) => (
+            <div key={item} className="overflow-hidden rounded-xl bg-surface" aria-hidden>
+              <Skeleton className="h-36 rounded-none" /><div className="space-y-2 p-4"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-1/3" /></div>
+            </div>
+          ))}</div> :
+            !list.length ? <div className="empty-state"><span className="feature-icon"><EmptyIcon size={21} /></span>
+              <h2>{query ? 'No matching whiteboards' : 'No whiteboards here yet'}</h2>
               {query ? <Button variant="outline" onClick={() => setQuery('')}>Clear search</Button> : scope === 'recent' || scope === 'mine' ?
                 <Button disabled={offline} onClick={() => open({ kind: 'new' })}>Create a whiteboard</Button> : null}</div> :
-              <div className={`board-grid ${view === 'list' ? 'list-view' : ''}`}>{list.map((item) => <article className="board-card" key={item.id}>
+              <m.div initial={{ opacity: .8 }} animate={{ opacity: 1 }} transition={{ duration: .18 }}
+                className={`board-grid ${view === 'list' ? 'list-view' : ''}`}>{list.map((item) => <article className="board-card" key={item.id}>
                 {item.deletedAt ? <Thumbnail preview={item.preview} /> : <a className="board-preview-link" href={boardHref(item.id)} aria-label={`Open ${item.title}`}><Thumbnail preview={item.preview} /></a>}
                 <div className="card-info">
                   <div className="card-title">{item.deletedAt ? <strong>{item.title}</strong> : <a href={boardHref(item.id)}>{item.title}</a>}
@@ -194,7 +214,7 @@ export function Dashboard() {
                     </>}
                   </div>}
                 </div>}
-              </article>)}</div>}
+              </article>)}</m.div>}
           {nextPage && <Button className="load-more" variant="outline" disabled={pending} onClick={() => void load(nextPage)}>Load more</Button>}
         </>}
       </section>
@@ -202,7 +222,7 @@ export function Dashboard() {
     {dialog && <Dialog title={dialog.kind === 'new' ? 'New whiteboard' : dialog.kind === 'rename' ? 'Rename whiteboard' : 'Move to trash'} close={() => setDialog(null)}>
       <form className="stack" onSubmit={submit}>
         {dialog.kind === 'trash' ? <p>Move “{dialog.board?.title}” to trash? Shared access will be paused until it’s restored.</p>
-          : <label>Whiteboard title<Input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} autoFocus /></label>}
+          : <label>Whiteboard title<Input required maxLength={120} value={title} onChange={(event) => setTitle(event.target.value)} /></label>}
         {error && <p role="alert" className="error-message">{error}</p>}
         <Button disabled={busy || !title.trim()} variant={dialog.kind === 'trash' ? 'danger' : 'default'}>
           {dialog.kind === 'new' ? 'Create whiteboard' : dialog.kind === 'rename' ? 'Save name' : 'Move to trash'}</Button>

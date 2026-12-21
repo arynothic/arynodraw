@@ -6,6 +6,7 @@ import type Konva from 'konva';
 import { LOCAL, newElement, patch, insert, remove } from '@aryno/collaboration';
 import type { BoardElement, ElementPatch, Point, Presence } from '@aryno/types';
 import { useEditor } from '@/stores/editor';
+import { elementInk } from './appearance';
 import { boxBetween, bounds, overlaps, resolveArrow, screenToWorld, worldToScreen, shapeAt, snapPoint, zoomAt, type Camera } from './geometry';
 import { RenderElement } from './render';
 import type { BoardProvider } from './provider';
@@ -293,6 +294,7 @@ export default function Canvas({ boardId, provider, elements, presence, width, h
   const step = unit * Math.max(1, Math.ceil(8 / unit));
   const style = { backgroundSize: `${step}px ${step}px`, backgroundPosition: `${camera.x - step / 2}px ${camera.y - step / 2}px` };
   const activeDraft = draft ? resolveArrow(draft, shown) : null;
+  const selectionStroke = dark ? '#75c2ff' : '#206bc1';
   return <div className="canvas-grid" style={style} data-tool={space ? 'hand' : tool} data-testid="canvas">
     <Stage ref={stage} width={width} height={height} onMouseDown={down} onMouseMove={move} onMouseUp={up}
       onTouchStart={down} onTouchMove={move} onTouchEnd={up} onTouchCancel={up}
@@ -314,15 +316,15 @@ export default function Canvas({ boardId, provider, elements, presence, width, h
         </Group>)}
         {activeDraft && <Group x={activeDraft.x} y={activeDraft.y} listening={false}><RenderElement element={activeDraft} boardId={boardId} dark={dark} /></Group>}
         <Transformer ref={transformer} rotateEnabled flipEnabled={false} rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]}
-          anchorSize={8} anchorCornerRadius={2} anchorStroke="#7757de" borderStroke="#7757de" rotateAnchorOffset={22}
+          anchorSize={8} anchorCornerRadius={2} anchorStroke={selectionStroke} borderStroke={selectionStroke} rotateAnchorOffset={22}
           ignoreStroke boundBoxFunc={(old, next) => next.width < 4 || next.height < 4 ? old : next} onTransform={previewTransform} onTransformEnd={transform} />
       </Layer>
       <Layer {...layerData(camera)} listening={false}>
         {visible.filter((item) => selectedSet.has(item.id) && (item.locked || linked(item) || !canEdit)).map((item) => {
           const box = bounds(item);
-          return <Rect key={item.id} {...box} stroke="#7958e4" strokeWidth={1.5 / camera.zoom} dash={[5 / camera.zoom, 3 / camera.zoom]} />;
+          return <Rect key={item.id} {...box} stroke={selectionStroke} strokeWidth={1.5 / camera.zoom} dash={[5 / camera.zoom, 3 / camera.zoom]} />;
         })}
-        {marquee && <Rect {...marquee} fill="#8868ee22" stroke="#8a69e7" strokeWidth={1 / camera.zoom} />}
+        {marquee && <Rect {...marquee} fill={`${selectionStroke}22`} stroke={selectionStroke} strokeWidth={1 / camera.zoom} />}
         {presence.flatMap((peer, index) => peer.selected.flatMap((id) => {
           const item = shown.get(id);
           if (!item) return [];
@@ -342,7 +344,7 @@ export default function Canvas({ boardId, provider, elements, presence, width, h
     </Stage>
     {activeText && textPosition && canEdit && <textarea aria-label="Element text" autoFocus value={activeText.text} maxLength={16000}
       className="canvas-text" style={{ left: textPosition.x, top: textPosition.y, width: Math.max(100, activeText.width * camera.zoom),
-        height: Math.max(34, activeText.height * camera.zoom), color: activeText.stroke, fontFamily: activeText.fontFamily,
+        height: Math.max(34, activeText.height * camera.zoom), color: elementInk(activeText, dark), fontFamily: activeText.fontFamily,
         fontSize: activeText.fontSize * camera.zoom, textAlign: activeText.align, padding: activeText.type === 'sticky' ? 12 * camera.zoom : 2,
         transform: `rotate(${activeText.rotation}deg)` }}
       onChange={(event) => patch(provider.doc, [activeText.id], { text: event.target.value })}
