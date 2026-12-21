@@ -1,0 +1,82 @@
+name: arynodraw
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: arynodraw
+      POSTGRES_USER: arynodraw
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arynodraw}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arynodraw"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  migrate:
+    build:
+      context: .
+      target: server
+    command: ["bun", "run", "db:migrate"]
+    environment:
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://arynodraw:arynodraw@postgres:5432/arynodraw}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  server:
+    build:
+      context: .
+      target: server
+    environment:
+      NODE_ENV: ${SERVER_ENV:-development}
+      PORT: 4000
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://arynodraw:arynodraw@postgres:5432/arynodraw}
+      REDIS_URL: ${COMPOSE_REDIS_URL:-redis://redis:6379}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      DEV_LOG_MAIL: ${DEV_LOG_MAIL:-true}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-true}
+    ports:
+      - "127.0.0.1:4000:4000"
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "bun", "-e", "process.exit((await fetch('http://localhost:4000/api/health')).ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL-http://localhost:4000}
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "bun", "-e", "process.exit((await fetch('http://localhost:3000')).ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  pgdata:

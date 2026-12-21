@@ -1,0 +1,17 @@
+{$PUBLIC_HOST} {
+  header {
+    -Server
+    X-Content-Type-Options nosniff
+    Referrer-Policy strict-origin-when-cross-origin
+    X-Frame-Options DENY
+  }
+  @backend path /api/* /ws/*
+  handle @backend {
+    reverse_proxy server:4000 {
+      header_up X-Real-IP {remote_host}
+    }
+  }
+  handle {
+    reverse_proxy web:3000
+  }
+}

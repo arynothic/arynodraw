@@ -1,0 +1,41 @@
+{
+  "name": "@aryno/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "dev": "bun --env-file=../../.env --bun next dev",
+    "build": "bun --env-file=../../.env --bun next build",
+    "start": "bun --bun next start"
+  },
+  "dependencies": {
+    "@aryno/types": "workspace:*",
+    "@aryno/validation": "workspace:*",
+    "@aryno/collaboration": "workspace:*",
+    "@aryno/ui": "workspace:*",
+    "@aryno/server": "workspace:*",
+    "@elysiajs/eden": "^1.4.0",
+    "better-auth": "^1.4.18",
+    "next": "^16.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "konva": "^10.0.0",
+    "react-konva": "^19.2.0",
+    "roughjs": "^4.6.6",
+    "lucide-react": "^0.468.0",
+    "zustand": "^5.0.8",
+    "yjs": "^13.6.27",
+    "y-protocols": "^1.0.6",
+    "y-indexeddb": "^9.0.12",
+    "lib0": "^0.2.114",
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.17",
+    "tailwindcss": "^4.1.17",
+    "postcss": "^8.5.6",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
+  }
+}

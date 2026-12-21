@@ -1,0 +1,68 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: arynodraw
+          POSTGRES_USER: arynodraw
+          POSTGRES_PASSWORD: arynodraw
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U arynodraw"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://arynodraw:arynodraw@localhost:5432/arynodraw
+      REDIS_URL: redis://localhost:6379
+      BETTER_AUTH_SECRET: test-ci-only-not-a-deployment-secret-value
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - name: Install dependencies
+        run: |
+          if test -f bun.lock; then
+            bun install --frozen-lockfile
+          else
+            bun install
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bun-lockfile
+          path: bun.lock
+      - run: bun run db:generate
+      - run: bun run db:migrate
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
+        env:
+          RUN_INTEGRATION: '1'
+      - run: bun run build
+      - run: bun --bun playwright install --with-deps chromium firefox
+      - run: bun run test:e2e
+        env:
+          SCREENSHOTS: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-artifacts
+          path: |
+            playwright-report/
+            test-results/
+            docs/screenshots/
+      - run: docker build --target server -t arynodraw-server:ci .
+      - run: docker build --target web -t arynodraw-web:ci .

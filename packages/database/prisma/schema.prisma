@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BoardRole {
+  EDITOR
+  VIEWER
+}
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  boards        Whiteboard[]
+  memberships   WhiteboardMember[]
+  invitations   WhiteboardInvitation[]
+  versions      WhiteboardVersion[]
+  stars         StarredWhiteboard[]
+  preference    UserPreference?
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId])
+}
+
+model Account {
+  id                    String   @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@index([identifier])
+}
+
+model Whiteboard {
+  id            String   @id @default(uuid())
+  title         String   @default("Untitled whiteboard")
+  ownerId       String
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  revision      Int      @default(0)
+  preview       Json?
+  linkSharing   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+  archivedAt    DateTime?
+  members       WhiteboardMember[]
+  invitations   WhiteboardInvitation[]
+  updates       WhiteboardUpdate[]
+  snapshot      WhiteboardSnapshot?
+  versions      WhiteboardVersion[]
+  assets        WhiteboardAsset[]
+  stars         StarredWhiteboard[]
+  @@index([ownerId, deletedAt, updatedAt])
+  @@index([updatedAt])
+}
+
+model WhiteboardMember {
+  boardId   String
+  userId    String
+  role      BoardRole
+  board     Whiteboard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@id([boardId, userId])
+  @@index([userId, boardId])
+}
+
+model WhiteboardInvitation {
+  id        String @id @default(uuid())
+  boardId   String
+  issuedBy  String
+  email     String?
+  digest    String @unique
+  role      BoardRole
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  board     Whiteboard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  issuer    User @relation(fields: [issuedBy], references: [id], onDelete: Cascade)
+  @@index([boardId, revokedAt])
+}
+
+model WhiteboardUpdate {
+  boardId   String
+  revision  Int
+  data      Bytes
+  createdAt DateTime @default(now())
+  board     Whiteboard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  @@id([boardId, revision])
+}
+
+model WhiteboardSnapshot {
+  boardId   String @id
+  revision  Int
+  data      Bytes
+  updatedAt DateTime @updatedAt
+  board     Whiteboard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+}
+
+model WhiteboardVersion {
+  id              String @id @default(uuid())
+  boardId         String
+  authorId        String?
+  revision        Int
+  name            String
+  data            Bytes
+  automatic       Boolean @default(false)
+  restoredFromId  String?
+  createdAt       DateTime @default(now())
+  board           Whiteboard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  author          User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  restoredFrom    WhiteboardVersion? @relation("VersionRestore", fields: [restoredFromId], references: [id], onDelete: SetNull)
+  restorations    WhiteboardVersion[] @relation("VersionRestore")
+  @@index([boardId, createdAt])
+}
+
+model WhiteboardAsset {
+  id        String   @id @default(uuid())
+  boardId   String
+  mime      String
+  byteSize  Int
+  data      Bytes
+  createdAt DateTime @default(now())
+  board     Whiteboard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  @@index([boardId])
+}
+
+model StarredWhiteboard {
+  userId    String
+  boardId   String
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  board     Whiteboard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  @@id([userId, boardId])
+  @@index([boardId])
+}
+
+model UserPreference {
+  userId    String   @id
+  theme     String   @default("light")
+  snap      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

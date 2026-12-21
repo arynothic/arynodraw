@@ -1,0 +1,29 @@
+{
+  "name": "@aryno/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "dev": "bun --env-file=../../.env --watch src/index.ts",
+    "build": "bun build src/index.ts --target=bun --packages=external --outdir dist",
+    "start": "bun dist/index.js"
+  },
+  "dependencies": {
+    "@aryno/auth": "workspace:*",
+    "@aryno/database": "workspace:*",
+    "@aryno/types": "workspace:*",
+    "@aryno/validation": "workspace:*",
+    "@aryno/collaboration": "workspace:*",
+    "@elysiajs/cors": "^1.4.0",
+    "@elysiajs/openapi": "^1.4.0",
+    "elysia": "^1.4.0",
+    "lib0": "^0.2.114",
+    "yjs": "^13.6.27",
+    "y-protocols": "^1.0.6"
+  },
+  "devDependencies": {}
+}

@@ -1,0 +1,118 @@
+import { expect, firefox, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import type { BoardElement } from '@aryno/types';
+
+async function register(page: Page, label: string) {
+  await page.goto('/register');
+  await page.getByLabel('Name').fill(label);
+  await page.getByLabel('Email').fill(`${label.toLowerCase()}-${crypto.randomUUID()}@example.test`);
+  await page.getByLabel('Password', { exact: true }).fill('testing-dedicated-passphrase');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page).toHaveURL(/dashboard/);
+}
+async function newBoard(page: Page) {
+  await page.getByRole('button', { name: 'New whiteboard' }).last().click();
+  await page.getByLabel('Whiteboard title').fill('Product map');
+  await page.getByRole('button', { name: 'Create whiteboard' }).click();
+  await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+}
+async function draw(page: Page, tool: string, x: number, y: number) {
+  await page.getByRole('button', { name: tool, exact: true }).click();
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 112, y + 75, { steps: 12 }); await page.mouse.up();
+}
+async function invite(page: Page, target: Page, role: 'EDITOR' | 'VIEWER') {
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const toggle = page.getByRole('checkbox', { name: 'Allow invitation links' });
+  if (!(await toggle.isChecked())) await toggle.check();
+  await page.getByLabel('Invitation role').selectOption(role);
+  await page.getByRole('button', { name: 'Create invite link' }).click();
+  const url = await page.getByLabel('Invitation link').inputValue();
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await target.goto(url);
+  await target.getByRole('button', { name: 'Join whiteboard' }).click();
+  await expect(target.getByRole('textbox', { name: 'Whiteboard title' })).toHaveValue('Product map');
+}
+async function count(page: Page, expected: number) {
+  await page.locator('canvas').first().click({ position: { x: 590, y: 560 } });
+  await page.keyboard.press('Control+a');
+  const properties = page.getByRole('complementary', { name: 'Element properties' });
+  if (expected === 0) await expect(properties).toHaveCount(0);
+  else if (expected === 1) await expect(properties).toBeVisible();
+  else await expect(properties).toContainText(`${expected} selected`);
+  await page.keyboard.press('Escape');
+}
+
+async function exportElements(page: Page) {
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.getByLabel('Format').selectOption('json');
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download export' }).click();
+  const file = await (await downloaded).path();
+  const data = await Bun.file(file).json() as { elements: BoardElement[] };
+  return data.elements;
+}
+
+test('a guest can draw in the landing preview', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Give your ideas/ })).toBeVisible();
+  if (process.env.SCREENSHOTS === '1') await page.screenshot({ path: 'docs/screenshots/landing.png', fullPage: true });
+  await page.getByRole('button', { name: 'rectangle', exact: true }).click();
+  await page.locator('.preview-canvas').click({ position: { x: 50, y: 45 } });
+  await expect(page.locator('.preview-shape')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Reset preview' }).click();
+  await expect(page.locator('.preview-shape')).toHaveCount(0);
+});
+
+test('two browser users converge, undo, and reconnect after offline edits', async ({ page }) => {
+  let peerBrowser: Browser | undefined;
+  let context: BrowserContext | undefined;
+  try {
+    await register(page, 'Alex');
+    if (process.env.SCREENSHOTS === '1') await page.screenshot({ path: 'docs/screenshots/dashboard.png' });
+    await newBoard(page);
+    peerBrowser = await firefox.launch();
+    context = await peerBrowser.newContext({ viewport: { width: 1280, height: 800 } });
+    const peer = await context.newPage();
+    await register(peer, 'Morgan');
+    await invite(page, peer, 'EDITOR');
+    await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
+    await Promise.all([draw(page, 'Rectangle', 345, 235), draw(peer, 'Ellipse', 585, 300)]);
+    await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+    await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
+    await count(page, 2); await count(peer, 2);
+    if (process.env.SCREENSHOTS === '1') await page.screenshot({ path: 'docs/screenshots/editor.png' });
+
+    await page.mouse.move(380, 275); await page.mouse.down(); await page.mouse.move(431, 308, { steps: 8 }); await page.mouse.up();
+    await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
+    const moved = (await exportElements(page)).find((item) => item.type === 'rectangle')!;
+    await page.mouse.click(moved.x + moved.width / 2, moved.y + moved.height / 2);
+    await page.mouse.move(moved.x + moved.width, moved.y + moved.height);
+    await page.mouse.down();
+    await page.mouse.move(moved.x + moved.width + 40, moved.y + moved.height + 22, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => {
+      const updated = (await exportElements(page)).find((item) => item.type === 'rectangle');
+      return updated?.width ?? 0;
+    }).toBeGreaterThan(moved.width);
+
+    await context.setOffline(true);
+    await expect(peer.getByTestId('save-status')).toContainText('Offline');
+    await draw(peer, 'Diamond', 700, 450);
+    await context.setOffline(false);
+    await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
+    await count(page, 3); await count(peer, 3);
+    const [left, right] = await Promise.all([exportElements(page), exportElements(peer)]);
+    expect(left).toEqual(right);
+    expect(left.map((element) => element.type).sort()).toEqual(['diamond', 'ellipse', 'rectangle']);
+    expect(left.find((element) => element.type === 'rectangle')?.x).toBeGreaterThan(345);
+
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    await page.getByLabel('Role for Morgan').selectOption('VIEWER');
+    await expect(peer.getByTestId('save-status')).toContainText('View only');
+    await expect(peer.getByRole('button', { name: 'Rectangle', exact: true })).toBeDisabled();
+  } finally { await context?.close(); await peerBrowser?.close(); }
+});

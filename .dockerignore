@@ -1,0 +1,11 @@
+.git
+.agents
+.codex
+.aws
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+.env*
+playwright-report
+test-results

@@ -1,0 +1,35 @@
+{
+  "name": "arynodraw",
+  "private": true,
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun --bun turbo run dev",
+    "build": "bun --bun turbo run build",
+    "typecheck": "bun --bun turbo run typecheck",
+    "lint": "bun --bun eslint .",
+    "test": "bun test packages apps/server/tests apps/web/features/editor/geometry.test.ts",
+    "test:e2e": "bun --bun playwright test",
+    "db:generate": "bun --bun prisma generate --schema packages/database/prisma/schema.prisma",
+    "db:migrate": "bun --bun prisma migrate deploy --schema packages/database/prisma/schema.prisma",
+    "load": "bun scripts/load.ts"
+  },
+  "devDependencies": {
+    "@aryno/collaboration": "workspace:*",
+    "@aryno/types": "workspace:*",
+    "@playwright/test": "^1.56.1",
+    "@types/bun": "^1.3.0",
+    "eslint": "^9.39.0",
+    "prisma": "6.19.3",
+    "turbo": "^2.5.8",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "yjs": "^13.6.27"
+  }
+}
