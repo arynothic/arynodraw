@@ -70,4 +70,10 @@ The same run reported a 60-second timeout in both attempts of the collaboration 
 
 The browser trace showed a successful invitation API response followed by Firefox navigation to `on`. The test’s partial label selector found the “Allow invitation links” checkbox before the generated link field appeared, so it returned the default checkbox value. The test now waits for the textbox with the exact accessible name “Invitation link,” then uses its value to navigate. [Browser suite](../e2e/whiteboard.spec.ts)
 
+## Layered canvas interaction on `00c63a8`
+
+The CI rerun passed the four standalone browser tests. The collaboration test also completed board creation, invitation acceptance in Firefox, and drawing and saving in both browsers. Its next click targeted the first DOM canvas, which sits beneath another Konva canvas. The test now clicks the shared canvas container and repeats the select-all shortcut while it waits for the expected count. This lets it observe a peer update that arrives after the local save acknowledgment. The full browser run still needs CI verification. [Browser suite](../e2e/whiteboard.spec.ts) · [Canvas layers](../apps/web/features/editor/canvas.tsx)
+
+A Firefox fixture confirmed that the pointer hit the upper canvas and that canvas was inside the shared container. An isolated Bun fixture verified that the helper selects again when a peer shape arrives after its first attempt. ESLint, targeted TypeScript checks, and six local Bun tests passed.
+
 Record the command, outcome, and relevant environment or dependency versions for each check when it runs.

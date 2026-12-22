@@ -50,13 +50,14 @@ async function invite(page: Page, target: Page, role: 'EDITOR' | 'VIEWER') {
   await target.getByRole('button', { name: 'Join whiteboard' }).click();
   await expect(target.getByRole('textbox', { name: 'Whiteboard title' })).toHaveValue('Product map');
 }
-async function count(page: Page, expected: number) {
-  await page.locator('canvas').first().click({ position: { x: 590, y: 560 } });
-  await page.keyboard.press('Control+a');
-  const properties = page.getByRole('complementary', { name: 'Element properties' });
-  if (expected === 0) await expect(properties).toHaveCount(0);
-  else if (expected === 1) await expect(properties).toBeVisible();
-  else await expect(properties).toContainText(`${expected} selected`);
+async function expectSharedShapeCount(page: Page, expected: number) {
+  await page.getByTestId('canvas').click({ position: { x: 590, y: 560 } });
+  const selectionCount = page.getByRole('complementary', { name: 'Element properties' })
+    .getByText(`${expected} selected`, { exact: true });
+  await expect.poll(async () => {
+    await page.keyboard.press('Control+a');
+    return selectionCount.isVisible();
+  }, { timeout: 12000, message: `Expected to select ${expected} shapes on the shared whiteboard` }).toBe(true);
   await page.keyboard.press('Escape');
 }
 
@@ -143,7 +144,7 @@ test('two browser users converge, undo, and reconnect after offline edits', asyn
       await Promise.all([draw(page, 'Rectangle', 345, 235), draw(peer, 'Ellipse', 585, 300)]);
       await expect(page.getByTestId('save-status')).toHaveText(/All changes saved/);
       await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
-      await count(page, 2); await count(peer, 2);
+      await Promise.all([expectSharedShapeCount(page, 2), expectSharedShapeCount(peer, 2)]);
       if (process.env.SCREENSHOTS === '1') await page.screenshot({ path: 'docs/screenshots/editor.png' });
     });
     await test.step('Move, undo, redo, and resize the rectangle', async () => {
@@ -170,7 +171,7 @@ test('two browser users converge, undo, and reconnect after offline edits', asyn
       await draw(peer, 'Diamond', 700, 450);
       await peer.context().setOffline(false);
       await expect(peer.getByTestId('save-status')).toHaveText(/All changes saved/);
-      await count(page, 3); await count(peer, 3);
+      await Promise.all([expectSharedShapeCount(page, 3), expectSharedShapeCount(peer, 3)]);
       const [left, right] = await Promise.all([exportElements(page), exportElements(peer)]);
       expect(left).toEqual(right);
       expect(left.map((element) => element.type).sort()).toEqual(['diamond', 'ellipse', 'rectangle']);
